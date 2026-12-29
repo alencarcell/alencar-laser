@@ -368,3 +368,164 @@ if(Qt6_FOUND)
   target_compile_options(alencar_test19_9_lbrn2_native PRIVATE -O2 -Wall -Wextra -Wpedantic)
  endif()
 endif()
+
+# Boost.JSON (impl compilada em src/boost_json_impl.cpp) passou a depender da
+# biblioteca compilada boost_charconv nas versoes novas do Boost (MSYS2 atual):
+# sem linkar, o ld falha com undefined reference a boost::charconv::to_chars.
+# Em Boost antigo a biblioteca nao existe e nada e linkado.
+# No MSYS2 UCRT64 a biblioteca so existe com sufixo -mt (libboost_charconv-mt).
+find_library(BOOST_CHARCONV_LIBRARY NAMES boost_charconv-mt boost_charconv libboost_charconv)
+if(WIN32 AND NOT BOOST_CHARCONV_LIBRARY)
+  message(WARNING "boost_charconv nao encontrada: a linkagem dos alvos com Boost.JSON pode falhar")
+endif()
+if(BOOST_CHARCONV_LIBRARY)
+  foreach(_t alencar_test7_qt6 alencar_test13_core alencar_test13_verify
+             alencar_test14_core alencar_test_v5_codec_regression
+             alencar_test15_core alencar_test15_qt_integrated
+             alencar_test15_real_roundtrip alencar_test16_preserve_project
+             alencar_test16_qt_persistence alencar_test17_mission
+             alencar_test19_4_core alencar_test19_7_scissors_layers
+             alencar_test19_8_scissors_span alencar_test19_8_native_preview
+             alencar_test19_8_distribute_offline alencar_test19_9_lbrn2_native)
+    if(TARGET ${_t})
+      target_link_libraries(${_t} PRIVATE ${BOOST_CHARCONV_LIBRARY})
+    endif()
+  endforeach()
+endif()
+
+# ---------------------------------------------------------------------------
+# Suite de testes registrada no CTest (69 execucoes).
+# Antes os testes so rodavam por scripts/modos manuais e a CI compilava
+# executaveis sem executa-los (foi assim que o bug do Delete passou).
+# Rodar: ctest --test-dir <build> --output-on-failure
+# ---------------------------------------------------------------------------
+enable_testing()
+set(ALENCAR_FIXTURES "${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+set(ALENCAR_TEST_OUT "${CMAKE_BINARY_DIR}/ctest-out")
+file(MAKE_DIRECTORY "${ALENCAR_TEST_OUT}")
+# alencar_test7_core grava em <saida>/resultados/ e nao cria o subdiretorio
+file(MAKE_DIRECTORY "${ALENCAR_TEST_OUT}/alencar_test7_core/resultados")
+foreach(_d alencar_test7_core alencar_test8_core alencar_test9_core alencar_test10_core
+           alencar_test13_core alencar_test14_core alencar_test11_qt_seams
+           alencar_test12_qt_continuous alencar_test13_qt_native alencar_test14_qt_interactive
+           alencar_test17_mission_interaction alencar_test17_mission_singleton)
+  file(MAKE_DIRECTORY "${ALENCAR_TEST_OUT}/${_d}")
+endforeach()
+
+function(alencar_add_test name target)
+  if(TARGET ${target})
+    add_test(NAME ${name} COMMAND ${target} ${ARGN})
+    set_tests_properties(${name} PROPERTIES
+      ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+      TIMEOUT 300)
+  endif()
+endfunction()
+
+# Standalone offline (sem argumentos)
+foreach(_t alencar_test19_4_core alencar_test19_5_grbl_observer alencar_test19_6_rules
+           alencar_test19_7_scissors_layers alencar_test19_8_recovery_policy
+           alencar_test19_8_scissors_span alencar_test19_8_native_preview
+           alencar_test19_8_selected_local_edit alencar_test19_8_native_diagnostics
+           alencar_test19_8_native_scissors_realcut alencar_test19_8_distribute_offline
+           alencar_test19_9_rotary_offline alencar_test19_9_gear_offline
+           alencar_test19_9_mechanisms_offline alencar_test19_9_history_memory
+           alencar_test19_9_lbrn2_safe_import alencar_test19_9_lbrn2_native
+           alencar_test_delete_bezier_anchor alencar_work_local_edit_stress)
+  alencar_add_test(${_t} ${_t})
+endforeach()
+
+alencar_add_test(v5_codec alencar_test_v5_codec_regression "${ALENCAR_TEST_OUT}/v5.alaser")
+alencar_add_test(test16_selftest alencar_test16_preserve_project --selftest)
+
+foreach(_t alencar_test7_core alencar_test8_core alencar_test9_core alencar_test10_core)
+  alencar_add_test(${_t} ${_t} "${ALENCAR_FIXTURES}/web_nodes_normalized.csv" "${ALENCAR_TEST_OUT}/${_t}")
+endforeach()
+alencar_add_test(alencar_test11_core alencar_test11_core
+  "${ALENCAR_FIXTURES}/web_nodes_normalized.csv" "${ALENCAR_TEST_OUT}/test11.json")
+alencar_add_test(alencar_test12_core alencar_test12_core
+  "${ALENCAR_FIXTURES}/web_nodes_normalized.csv" "${ALENCAR_TEST_OUT}/test12.json")
+foreach(_t alencar_test13_core alencar_test14_core)
+  alencar_add_test(${_t} ${_t}
+    "${ALENCAR_FIXTURES}/lightburn_cubics.csv"
+    "${ALENCAR_FIXTURES}/web_nodes_normalized.csv" "${ALENCAR_TEST_OUT}/${_t}")
+endforeach()
+alencar_add_test(curve_index alencar_test14_curve_index
+  "${ALENCAR_FIXTURES}/web_nodes_normalized.csv"
+  "${ALENCAR_FIXTURES}/lightburn_cubics.csv" "${ALENCAR_TEST_OUT}/curve_index.json")
+
+alencar_add_test(alencar_test11_qt_seams alencar_test11_qt_seams
+  "${ALENCAR_FIXTURES}/web_nodes_normalized.csv" "${ALENCAR_TEST_OUT}/alencar_test11_qt_seams")
+alencar_add_test(alencar_test12_qt_continuous alencar_test12_qt_continuous
+  "${ALENCAR_FIXTURES}/web_nodes_normalized.csv" "${ALENCAR_TEST_OUT}/alencar_test12_qt_continuous")
+alencar_add_test(alencar_test13_qt_native alencar_test13_qt_native
+  "${ALENCAR_FIXTURES}/lightburn_cubics.csv" "${ALENCAR_TEST_OUT}/alencar_test13_qt_native")
+alencar_add_test(alencar_test14_qt_interactive alencar_test14_qt_interactive
+  "${ALENCAR_FIXTURES}/lightburn_cubics.csv" "${ALENCAR_TEST_OUT}/alencar_test14_qt_interactive")
+
+# Seed v5 gerada pelo teste 15 core; dependentes usam fixture do CTest.
+set(ALENCAR_SEED "${ALENCAR_TEST_OUT}/seed.alaser")
+alencar_add_test(test15_write alencar_test15_core --write "${ALENCAR_SEED}")
+if(TARGET alencar_test15_core)
+  set_tests_properties(test15_write PROPERTIES FIXTURES_SETUP alencar_seed)
+endif()
+alencar_add_test(test15_verify alencar_test15_core --verify "${ALENCAR_SEED}")
+alencar_add_test(test13_verify alencar_test13_verify "${ALENCAR_SEED}")
+alencar_add_test(test15_roundtrip alencar_test15_real_roundtrip
+  "${ALENCAR_SEED}" "${ALENCAR_TEST_OUT}/roundtrip.alaser")
+foreach(_t test15_verify test13_verify test15_roundtrip)
+  if(TEST ${_t})
+    set_tests_properties(${_t} PROPERTIES FIXTURES_REQUIRED alencar_seed)
+  endif()
+endforeach()
+
+alencar_add_test(test16_write alencar_test16_preserve_project --write
+  "${ALENCAR_FIXTURES}/test16_preserve_v5.alaser" "${ALENCAR_TEST_OUT}/t16.alaser")
+alencar_add_test(test16_verify alencar_test16_preserve_project --verify
+  "${ALENCAR_FIXTURES}/test16_preserve_v5.alaser" "${ALENCAR_TEST_OUT}/t16.alaser")
+if(TEST test16_write)
+  set_tests_properties(test16_write PROPERTIES FIXTURES_SETUP alencar_t16)
+endif()
+if(TEST test16_verify)
+  set_tests_properties(test16_verify PROPERTIES FIXTURES_REQUIRED alencar_t16)
+endif()
+
+alencar_add_test(alencar_test15_qt_integrated_write alencar_test15_qt_integrated
+  --write "${ALENCAR_TEST_OUT}/alencar_test15_qt_integrated.alaser")
+alencar_add_test(alencar_test15_qt_integrated_verify alencar_test15_qt_integrated
+  --verify "${ALENCAR_TEST_OUT}/alencar_test15_qt_integrated.alaser")
+if(TEST alencar_test15_qt_integrated_write)
+  set_tests_properties(alencar_test15_qt_integrated_write PROPERTIES FIXTURES_SETUP alencar_t15qt)
+endif()
+if(TEST alencar_test15_qt_integrated_verify)
+  set_tests_properties(alencar_test15_qt_integrated_verify PROPERTIES FIXTURES_REQUIRED alencar_t15qt)
+endif()
+
+alencar_add_test(alencar_test16_qt_persistence_write alencar_test16_qt_persistence
+  --write "${ALENCAR_SEED}" "${ALENCAR_TEST_OUT}/alencar_test16_qt_persistence.alaser")
+alencar_add_test(alencar_test16_qt_persistence_verify alencar_test16_qt_persistence
+  --verify "${ALENCAR_SEED}" "${ALENCAR_TEST_OUT}/alencar_test16_qt_persistence.alaser")
+if(TEST alencar_test16_qt_persistence_write)
+  set_tests_properties(alencar_test16_qt_persistence_write
+    PROPERTIES FIXTURES_SETUP alencar_t16qt FIXTURES_REQUIRED alencar_seed)
+endif()
+if(TEST alencar_test16_qt_persistence_verify)
+  set_tests_properties(alencar_test16_qt_persistence_verify
+    PROPERTIES FIXTURES_REQUIRED "alencar_seed;alencar_t16qt")
+endif()
+
+foreach(_m interaction singleton)
+  alencar_add_test(alencar_test17_mission_${_m} alencar_test17_mission
+    --${_m} "${ALENCAR_TEST_OUT}/alencar_test17_mission_${_m}")
+endforeach()
+
+# Modos graficos do aplicativo principal (offscreen)
+foreach(_m icon-pack-19-9 gear-generator-19-9 layout-icons-19-8 raster-object-19-8
+           recovery-19-8 edit-tools-19-7 refine-curves-trace-19-8 scissor-closures-19-8
+           layers-ungroup-19-8 simulation-raster-19-8 route-nesting-19-8 layer-route-19-8
+           simulation-motion-19-8 text-fill-align-19-8 text-format-19-8 inline-transforms-19-8
+           editor-multitool-19-8 drawing-tools-19-8 lbrn2-import shape-operations
+           navigation workspace draw-join-19-8)
+  file(MAKE_DIRECTORY "${ALENCAR_TEST_OUT}/gui_${_m}")
+  alencar_add_test(gui_${_m} alencar_test7_qt6 --${_m}-test
+    "${ALENCAR_FIXTURES}/web_nodes_normalized.csv" "${ALENCAR_TEST_OUT}/gui_${_m}")
+endforeach()

@@ -1,0 +1,54 @@
+name: Alencar Laser 20ze - build e suite CTest (Windows/MSYS2)
+on:
+  push:
+    branches:
+      - feat/selecao-mista-alinhamento-svg-bezier-20ze-20261112
+      - ci/**
+      - fix/**
+    paths:
+      - DESENVOLVIMENTO/FONTE/**
+      - .github/workflows/ci-20ze.yml
+  pull_request:
+    branches:
+      - feat/selecao-mista-alinhamento-svg-bezier-20ze-20261112
+    paths:
+      - DESENVOLVIMENTO/FONTE/**
+      - .github/workflows/ci-20ze.yml
+permissions:
+  contents: read
+jobs:
+  windows-msys2-ctest:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-boost
+            mingw-w64-ucrt-x86_64-minizip
+            mingw-w64-ucrt-x86_64-zlib
+      - name: Configurar (Qt obrigatorio)
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          cmake -S DESENVOLVIMENTO/FONTE -B build_ci -G Ninja \
+            -DALENCAR_REQUIRE_QT=ON -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH=/ucrt64
+      - name: Compilar todos os alvos
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          cmake --build build_ci --parallel 4
+      - name: Rodar suite completa (CTest, offscreen, sem hardware)
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          export QT_QPA_PLATFORM=offscreen
+          ctest --test-dir build_ci --output-on-failure --parallel 2
