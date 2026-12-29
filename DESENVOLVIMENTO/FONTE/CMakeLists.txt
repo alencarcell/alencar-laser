@@ -369,6 +369,26 @@ if(Qt6_FOUND)
  endif()
 endif()
 
+# Boost.JSON (impl compilada em src/boost_json_impl.cpp) passou a depender da
+# biblioteca compilada boost_charconv nas versoes novas do Boost (MSYS2 atual):
+# sem linkar, o ld falha com undefined reference a boost::charconv::to_chars.
+# Em Boost antigo a biblioteca nao existe e nada e linkado.
+find_library(BOOST_CHARCONV_LIBRARY NAMES boost_charconv libboost_charconv)
+if(BOOST_CHARCONV_LIBRARY)
+  foreach(_t alencar_test7_qt6 alencar_test13_core alencar_test13_verify
+             alencar_test14_core alencar_test_v5_codec_regression
+             alencar_test15_core alencar_test15_qt_integrated
+             alencar_test15_real_roundtrip alencar_test16_preserve_project
+             alencar_test16_qt_persistence alencar_test17_mission
+             alencar_test19_4_core alencar_test19_7_scissors_layers
+             alencar_test19_8_scissors_span alencar_test19_8_native_preview
+             alencar_test19_8_distribute_offline alencar_test19_9_lbrn2_native)
+    if(TARGET ${_t})
+      target_link_libraries(${_t} PRIVATE ${BOOST_CHARCONV_LIBRARY})
+    endif()
+  endforeach()
+endif()
+
 # ---------------------------------------------------------------------------
 # Suite de testes registrada no CTest (69 execucoes).
 # Antes os testes so rodavam por scripts/modos manuais e a CI compilava
