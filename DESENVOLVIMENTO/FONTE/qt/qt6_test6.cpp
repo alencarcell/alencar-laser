@@ -5431,6 +5431,8 @@ auto* lockedNote=new QLabel("Máquina: sem conexão\nCAM / emissão: indisponív
    workspaceCfg_.profile=idx==0?"AlgoLaser Alpha Mk2 20W":"Personalizado";
    persistWorkspaceSettings();refreshWorkspaceLabels();
   });
+  workspaceSummary_=new QLabel;workspaceSummary_->setWordWrap(true);
+  workspaceSummary_->setObjectName("workspaceSummary");machineLayout->addWidget(workspaceSummary_);
   machineLiveStatus_=new QLabel;machineLiveStatus_->setWordWrap(true);
   machineLiveStatus_->setObjectName("machineLiveStatus");machineLayout->addWidget(machineLiveStatus_);
   auto* warning=new QLabel("TESTE 19.6 — diagnóstico USB / Wi-Fi supervisionado. Abrir a porta pode reiniciar algumas controladoras. "
@@ -6072,8 +6074,12 @@ auto* lockedNote=new QLabel("Máquina: sem conexão\nCAM / emissão: indisponív
   auto* cancelGesture=new QShortcut(QKeySequence("Esc"),this);
   connect(cancelGesture,&QShortcut::activated,this,[this]{
    if(inlineTextEntry_){finishInlineText(true);return;}
+   // Esc durante um arraste de âncora/alça cancela só o gesto e permanece
+   // editando nós; sair para Seleção aqui faria o próximo Delete apagar a
+   // curva inteira em vez do nó. Um segundo Esc, sem gesto, sai da edição.
+   const bool cancellingNativeDrag=view.nativeEditingMode()&&view.busy();
    view.cancelCurrentGesture();
-   if(buttons.count("select"))buttons.at("select")->click();
+   if(!cancellingNativeDrag&&buttons.count("select"))buttons.at("select")->click();
   });
   shortcut("V",[this]{buttons.at("select")->click();});
   shortcut("K",[this]{buttons.at("scissors")->click();});
