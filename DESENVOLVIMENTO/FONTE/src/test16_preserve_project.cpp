@@ -1,5 +1,9 @@
 // TESTE_16 — reproduz perda silenciosa anterior em v5 e confirma correção.
 //  --write INPUT OUTPUT    --verify INPUT OUTPUT   --selftest
+//  --make-fixture OUTPUT   gera a fixture v5 versionada em fixtures/
+//                          (polígono legado + Bézier nativa, camadas no
+//                          formato antigo {"source":"TESTE_13"} sem
+//                          editor-meta-1, como o arquivo real original)
 #include "integrated_project_edit.hpp"
 #include "bezier_interaction.hpp"
 #include <filesystem>
@@ -40,6 +44,30 @@ static void verifyMetadata(const IntegratedProject& old,const IntegratedProject&
  required(operations.at("fabricationEnabled").as_bool()==false,"fabrication was enabled");
  required(same(operations.at("customOperation"),old.legacy.operations.as_object().at("customOperation")),"operation options lost");
  required(same(operations.at("feedMmMin"),old.legacy.operations.as_object().at("feedMmMin")),"speed setting lost");
+}
+static int makeFixture(const char* output){
+ Document doc;Editor editor(doc);
+ editor.rectangle({10,10},40,25);          // contorno poligonal legado
+ editor.line({10,45},{50,45});
+ CurveDocument curves;curves.nextId=10;CurveContour c;c.key={450,1};c.nodes={
+  {1,{15,15},{15,15},{25,25}},
+  {2,{35,15},{30,25},{40,5}},
+  {3,{55,15},{50,5},{60,25}},
+  {4,{75,15},{65,25},{75,15}}};
+ c.edgeKind={1,1,1};curves.contours.push_back(c);validateCurve(curves);
+ auto project=buildEditedIntegratedProject(editor.state(),curves);
+ required(project.version==5,"fixture is not v5");
+ // Formato antigo, anterior ao editor-meta-1: é o que inject() precisa
+ // conseguir atualizar sem perder extensões.
+ project.legacy.layers=boost::json::object{{"source","TESTE_13"}};
+ project.legacy.operations=boost::json::object{{"fabricationEnabled",false}};
+ writeIntegratedProject(output,project);
+ const auto back=readIntegratedProject(output);
+ required(back.version==5&&!back.legacy.doc.contours.empty()&&!back.curves.contours.empty(),
+          "fixture roundtrip lost geometry");
+ std::cout<<"TESTE16 FIXTURE PASS polygons="<<back.legacy.doc.contours.size()
+          <<" curves="<<back.curves.contours.size()<<"\n";
+ return 0;
 }
 static int action(int argc,char** argv){
  required(argc==4,"usage: --write|--verify INPUT OUTPUT");
@@ -95,4 +123,4 @@ static void failureCases(){
  required(threw,"unsupported schema must not be silently overwritten");
  std::cout<<"TESTE16 SELFTEST PASS default_safe=true unknown_schema_rejected=true\n";
 }
-int main(int argc,char** argv){try{if(argc==2&&std::string(argv[1])=="--selftest"){failureCases();return 0;}return action(argc,argv);}catch(const std::exception& e){std::cerr<<"TESTE16 FAIL "<<e.what()<<"\n";return 1;}}
+int main(int argc,char** argv){try{if(argc==2&&std::string(argv[1])=="--selftest"){failureCases();return 0;}if(argc==3&&std::string(argv[1])=="--make-fixture")return makeFixture(argv[2]);return action(argc,argv);}catch(const std::exception& e){std::cerr<<"TESTE16 FAIL "<<e.what()<<"\n";return 1;}}

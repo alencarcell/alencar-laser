@@ -22,3 +22,6 @@
 .env.*
 *.pem
 *.key
+
+# Fixtures de teste versionadas (ex.: teste 16)
+!DESENVOLVIMENTO/FONTE/fixtures/*.alaser
