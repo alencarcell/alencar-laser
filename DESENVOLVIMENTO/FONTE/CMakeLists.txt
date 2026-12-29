@@ -373,7 +373,11 @@ endif()
 # biblioteca compilada boost_charconv nas versoes novas do Boost (MSYS2 atual):
 # sem linkar, o ld falha com undefined reference a boost::charconv::to_chars.
 # Em Boost antigo a biblioteca nao existe e nada e linkado.
-find_library(BOOST_CHARCONV_LIBRARY NAMES boost_charconv libboost_charconv)
+# No MSYS2 UCRT64 a biblioteca so existe com sufixo -mt (libboost_charconv-mt).
+find_library(BOOST_CHARCONV_LIBRARY NAMES boost_charconv-mt boost_charconv libboost_charconv)
+if(WIN32 AND NOT BOOST_CHARCONV_LIBRARY)
+  message(WARNING "boost_charconv nao encontrada: a linkagem dos alvos com Boost.JSON pode falhar")
+endif()
 if(BOOST_CHARCONV_LIBRARY)
   foreach(_t alencar_test7_qt6 alencar_test13_core alencar_test13_verify
              alencar_test14_core alencar_test_v5_codec_regression
